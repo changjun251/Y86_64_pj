@@ -4,13 +4,97 @@
 void fetch(CPU *cpu)
 {
     uint64_t byte0 = read_mem(cpu, cpu->pc, 1);
-    if (cpu->stat != AOK) return;
+
+    if (cpu->stat != AOK) return;  //即stat = ADR时地址错误，不能进行后续读取，返回。
     cpu->icode = (int)(byte0 >> 4);
     cpu->ifun = (int)(byte0 & 15);
+    switch (cpu->icode) {
+	case I_HALT:
+	case I_NOP:
+	case I_RRMOVQ:
+	case I_IRMOVQ:
+	case I_RMMOVQ:
+	case I_MRMOVQ:
+	case I_ALU:
+	case I_JMP:
+	case I_CALL:
+	case I_RET:
+	case I_PUSHQ:
+	case I_POPQ:
+    		/* 是合法 icode */
+    		break;
+	default: //不是上面的情况，说明icode不是正确的，错误。	
+                cpu->stat = INS; //非法指令。
+    }
+    if (cpu->icode == I_ALU && (cpu->ifun < 0 || cpu->ifun > 3)) {
+        cpu->stat = INS;
+    }
+    if (cpu->icode == I_JMP && (cpu->ifun < 0 || cpu->ifun > 6)) {
+        cpu->stat = INS;
+    }
+    if (cpu->icode == I_RRMOVQ && (cpu->ifun < 0 || cpu->ifun > 6)) {
+        cpu->stat = INS;
+    }
+    if (cpu->stat != AOK) return;
+
+    if (cpu->icode == I_HALT) {
+        cpu->stat = HLT;
+	return;
+    }
+
+    switch (cpu->icode) {
+        case I_RRMOVQ:
+        case I_ALU:
+        case I_PUSHQ:
+        case I_POPQ:
+	    {    
+		uint64_t byte1 = read_men(cpu, pc + 1, 1);  
+	        cpu->rA = int(byte1 >> 4);	
+	        cpu->rB = int(byte1 & 15);
+		//注意：后续需要计算valP.
+		cpu->valP = (cpu->pc) + 2;
+		break;
+	    }
+	case I_IRMOVQ:
+        case I_RMMOVQ:
+        case I_MRMOVQ:
+	    {
+	        uint64_t byte1 = read_mem(cpu, pc + 1, 1);
+		cpu->rA = int(byte1 >> 4);
+		cpu->rB = int(byte1 & 15);
+		uint64_t byte2 = read_mem(cpu, pc + 2, 8);
+		cpu->valC = (int)byte2;
+		cpu->valP = (cpu->pc) + 10;
+                break;
+	    }  
+	case I_JMP:
+	case I_CALL:
+            {
+	        uint64_t byte1 = read_men(cpu, pc + 1, 8);
+		cpu->valC = (int)byte1;
+		cpu->valP = (cpu->pc) + 9;
+                break;
+	    }
+
+	case I_NOP:
+	case I_RET:
+	    {
+	        cpu->valP = (cpu->pc) + 1;
+		break;
+	    }	
+    }
+    return;
+    
+    
+
+        
+		 
+			
+
 
     /* TODO: 校验指令和寄存器编码，处理 halt，读取寄存器字节和立即数，计算 valP。
        完成实现后删除下面的占位状态。 */
-    cpu->stat = INS;
+    //cpu->stat = INS;
 }
 
 void decode(CPU *cpu)
