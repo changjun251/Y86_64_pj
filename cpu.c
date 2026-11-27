@@ -48,9 +48,9 @@ void fetch(CPU *cpu)
         case I_PUSHQ:
         case I_POPQ:
 	    {    
-		uint64_t byte1 = read_men(cpu, pc + 1, 1);  
-	        cpu->rA = int(byte1 >> 4);	
-	        cpu->rB = int(byte1 & 15);
+		uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 1);  
+	        cpu->rA = (int)(byte1 >> 4);	
+	        cpu->rB = (int)(byte1 & 15);
 		//注意：后续需要计算valP.
 		cpu->valP = (cpu->pc) + 2;
 		break;
@@ -59,10 +59,10 @@ void fetch(CPU *cpu)
         case I_RMMOVQ:
         case I_MRMOVQ:
 	    {
-	        uint64_t byte1 = read_mem(cpu, pc + 1, 1);
-		cpu->rA = int(byte1 >> 4);
-		cpu->rB = int(byte1 & 15);
-		uint64_t byte2 = read_mem(cpu, pc + 2, 8);
+	        uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 1);
+		cpu->rA = (int)(byte1 >> 4);
+		cpu->rB = (int)(byte1 & 15);
+		uint64_t byte2 = read_mem(cpu, cpu->pc + 2, 8);
 		cpu->valC = (int)byte2;
 		cpu->valP = (cpu->pc) + 10;
                 break;
@@ -70,7 +70,7 @@ void fetch(CPU *cpu)
 	case I_JMP:
 	case I_CALL:
             {
-	        uint64_t byte1 = read_men(cpu, pc + 1, 8);
+	        uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 8);
 		cpu->valC = (int)byte1;
 		cpu->valP = (cpu->pc) + 9;
                 break;
@@ -98,7 +98,7 @@ void decode(CPU *cpu)
 	case I_RMMOVQ:
 	case I_ALU:
 	case I_PUSHQ:
-	        cpu->valA = cpu->reg[rA];
+	        cpu->valA = cpu->reg[cpu->rA];
 		break;
 	case I_POPQ:
 	case I_RET:
@@ -112,7 +112,7 @@ void decode(CPU *cpu)
 	case I_MRMOVQ:
 	case I_RMMOVQ: 
 	case I_ALU:
-		cpu->valB = cpu->reg[rB];
+		cpu->valB = cpu->reg[cpu->rB];
 		break;
 	case I_PUSHQ:
 	case I_POPQ:
@@ -131,9 +131,9 @@ void execute(CPU *cpu)
 {
     /* TODO: 选择 ALU 操作数并计算 valE。OPq 更新 ZF、SF、OF。
        条件传送和跳转使用 check_cond 计算 cnd。使用无符号运算实现 64 位回绕。 */
-	读取操作将结果写入 valM，使用
-    int aluA;
-    bool needsAlu = true;
+	//读取操作将结果写入 valM。
+    uint64_t aluA;
+    int needsAlu = 1;
     switch(cpu->icode) {
         case I_RRMOVQ:
         case I_ALU:
@@ -154,9 +154,9 @@ void execute(CPU *cpu)
             break;
     //其它情况下，不需要alu:
         default:
-            needsAlu = false;
+            needsAlu = 0;
 	}
-    int aluB;
+    uint64_t aluB;
     switch(cpu->icode) {
         case I_MRMOVQ:
 	case I_RMMOVQ:
@@ -166,24 +166,29 @@ void execute(CPU *cpu)
 	case I_RET:
 	case I_POPQ:
 	    aluB = cpu->valB;
+	    break;
     	case I_IRMOVQ:
 	case I_RRMOVQ:
 	    aluB = 0;
+	    break;
 	default:
-	    needsAlu = false;	    
+	    needsAlu = 0;
+            break;	    
     }
 
     if (needsAlu) {
-    	if(cpu->icode == I_OPQ) {
+    	if(cpu->icode == I_ALU) {
 	    switch(cpu->ifun) {
 		    //注意：要更新CC码。
 	        case 0:
 		    cpu->valE = aluB + aluA;
                     //sf和of的代码
-                    
+		    cpu->of = ((~(aluB ^ aluA)) & (cpu->valE ^ aluB)) >> 63; 
 		    break;
 	    	case 1:
 		    cpu->valE = aluB - aluA;
+		    cpu->of = ((aluB ^ aluA) & (aluB ^ cpu->valE)) >> 63;
+		    // 1 0 0 或者 0 1 1;
 		    break;
 		case 2:
                     cpu->valE = aluB & aluA;
@@ -204,7 +209,13 @@ void execute(CPU *cpu)
 	    else {
 	    	cpu->zf = 0;
 	    }
-	    
+
+	    if (((cpu->valE) >> 63) & 1) {
+	        cpu->sf = 1;
+	    }
+	    else {
+	        cpu->sf = 0;
+	    }
 	    
 	}
 	else {
@@ -225,21 +236,21 @@ void memory_stage(CPU *cpu)
     switch(cpu->icode) {
         case I_POPQ:
 	case I_RET:	
-	    temp = read_mem(cpu, valA, 8);
+	    temp = read_mem(cpu, cpu->valA, 8);
 	    if (cpu->stat != AOK) return;
 	    cpu->valM = temp;
 	    break;
 	case I_CALL:
-	    write_mem(cpu, valE, 8, valP);
+	    write_mem(cpu, cpu->valE, 8, cpu->valP);
 	    if (cpu->stat != AOK) return;
             break;
 	case I_PUSHQ:
 	case I_RMMOVQ:    
-	    write_mem(cpu, valE, 8, valA);
+	    write_mem(cpu, cpu->valE, 8, cpu->valA);
 	    if (cpu->stat != AOK) return;
 	    break; 
 	case I_MRMOVQ:
-	    temp = read_mem(cpu, valE, 8);
+	    temp = read_mem(cpu, cpu->valE, 8);
 	    if (cpu->stat != AOK) return;
 	    cpu->valM = temp;    
 	    break;
@@ -257,12 +268,13 @@ void write_back(CPU *cpu)
     switch(cpu->icode){
         case I_ALU:
 	case I_IRMOVQ: 	
-	    dstE = rB;
+	    dstE = cpu->rB;
 	    dstM = RNONE;
             break;
 	case I_RRMOVQ:
+	    cpu->cnd = check_cond(cpu, cpu->ifun); 
             if (cpu->cnd) {
-	        dstE = rB;
+	        dstE = cpu->rB;
 	    }
 	    else {
 	        dstE = RNONE;
@@ -270,11 +282,11 @@ void write_back(CPU *cpu)
 	    dstM = RNONE;
 	    break;
 	case I_MRMOVQ:
-	    dstM = rA;
+	    dstM = cpu->rA;
 	    dstE = RNONE;
 	    break;
         case I_POPQ:
-	    dstM = rA;
+	    dstM = cpu->rA;
 	    dstE = RSP; 
             break;
 	case I_RET:
@@ -298,14 +310,14 @@ void write_back(CPU *cpu)
     if (dstM == RSP && dstE == RSP) {
         //这只可能是是popq导致的，说明是popq %rsp
 	//我们要保证%rsp的最终值在这种情况下，是旧指针上的内存值。
-	reg[RSP] = valM;
+	cpu->reg[RSP] = cpu->valM;
     } 
     else{
         if (dstM != RNONE) {
-	    reg[dstM] = valM;
+	    cpu->reg[dstM] = cpu->valM;
 	}
 	if (dstE != RNONE) {
-	    reg[dstE] = valE;
+	    cpu->reg[dstE] = cpu->valE;
 	}
     }
     return;
@@ -313,24 +325,25 @@ void write_back(CPU *cpu)
 
 void update_pc(CPU *cpu)
 {
-    /* TODO: 按 call、[条件跳转、ret 或顺序执行选择下一条指令的地址。 */
+    /* TODO: 按 call、[条件跳转、ret 或顺序执行选择下一条指令的地址。 */	
     switch(cpu->icode) {
         case I_CALL:
-	    cpu->pc = valC;
+	    cpu->pc = cpu->valC;
 	    break;
 	case I_JMP:
-	    if (cnd) {
-	        cpu->pc = valC;
+	    cpu->cnd = check_cond(cpu, cpu->ifun);
+	    if (cpu->cnd) {
+	        cpu->pc = cpu->valC;
 	    }
 	    else {
-	        cpu->pc = valP;
+	        cpu->pc = cpu->valP;
 	    }
 	    break;
 	case I_RET:
-	    cpu->pc = valM;
+	    cpu->pc = cpu->valM;
 	    break;
 	default:
-	    cpu->pc = valP;
+	    cpu->pc = cpu->valP;
 	    break;    
     }
 }
