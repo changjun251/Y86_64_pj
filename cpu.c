@@ -63,7 +63,7 @@ void fetch(CPU *cpu)
 		cpu->rA = (int)(byte1 >> 4);
 		cpu->rB = (int)(byte1 & 15);
 		uint64_t byte2 = read_mem(cpu, cpu->pc + 2, 8);
-		cpu->valC = (int)byte2;
+		cpu->valC = byte2;
 		cpu->valP = (cpu->pc) + 10;
                 break;
 	    }  
@@ -71,7 +71,7 @@ void fetch(CPU *cpu)
 	case I_CALL:
             {
 	        uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 8);
-		cpu->valC = (int)byte1;
+		cpu->valC = byte1;
 		cpu->valP = (cpu->pc) + 9;
                 break;
 	    }
@@ -108,6 +108,8 @@ void decode(CPU *cpu)
 		//此时不需要读取valA，就不操作。
 		break;
     }
+
+    //计算valB的值：
     switch(cpu->icode) {
 	case I_MRMOVQ:
 	case I_RMMOVQ: 
@@ -192,10 +194,12 @@ void execute(CPU *cpu)
 		    break;
 		case 2:
                     cpu->valE = aluB & aluA;
+		    cpu->of = 0;
 		    //不会溢出
 		    break;
 		case 3:
 		    cpu->valE = aluB ^ aluA;
+		    cpu->of = 0;
 	    	    //不会溢出			    
 		    break;
 		default:
@@ -223,6 +227,10 @@ void execute(CPU *cpu)
 	    //这些不更新CC码。
 	}
     }
+
+    if (cpu->icode == I_RRMOVQ || cpu->icode == I_JMP) {
+        cpu->cnd = check_cond(cpu, cpu->ifun);
+    }
     
     			
     
@@ -237,7 +245,10 @@ void memory_stage(CPU *cpu)
         case I_POPQ:
 	case I_RET:	
 	    temp = read_mem(cpu, cpu->valA, 8);
-	    if (cpu->stat != AOK) return;
+	    if (cpu->stat != AOK) {
+	        cpu->valM = 0;
+		return;
+	    }
 	    cpu->valM = temp;
 	    break;
 	case I_CALL:
@@ -251,7 +262,10 @@ void memory_stage(CPU *cpu)
 	    break; 
 	case I_MRMOVQ:
 	    temp = read_mem(cpu, cpu->valE, 8);
-	    if (cpu->stat != AOK) return;
+	    if (cpu->stat != AOK) {
+		 cpu->valM = 0;   
+		 return;
+	    };
 	    cpu->valM = temp;    
 	    break;
 	default:
@@ -272,7 +286,7 @@ void write_back(CPU *cpu)
 	    dstM = RNONE;
             break;
 	case I_RRMOVQ:
-	    cpu->cnd = check_cond(cpu, cpu->ifun); 
+	    //cpu->cnd = check_cond(cpu, cpu->ifun); 
             if (cpu->cnd) {
 	        dstE = cpu->rB;
 	    }
@@ -331,7 +345,7 @@ void update_pc(CPU *cpu)
 	    cpu->pc = cpu->valC;
 	    break;
 	case I_JMP:
-	    cpu->cnd = check_cond(cpu, cpu->ifun);
+	    //cpu->cnd = check_cond(cpu, cpu->ifun);
 	    if (cpu->cnd) {
 	        cpu->pc = cpu->valC;
 	    }
