@@ -247,34 +247,34 @@ void memory_stage(CPU *cpu)
        读取操作将结果写入 valM，使用 read_mem 和 write_mem 检查地址。 */
     switch(cpu->icode) {
         case I_POPQ:
-	case I_RET:	
-	    temp = read_mem(cpu, cpu->valA, 8);
-	    if (cpu->stat != AOK) {
-	        cpu->valM = 0;
-			return;
-	    }
-	    cpu->valM = temp;
-	    break;
-	case I_CALL:
-	    write_mem(cpu, cpu->valE, 8, cpu->valP);
-	    if (cpu->stat != AOK) return;
-        break;
-	case I_PUSHQ:
-	case I_RMMOVQ:    
-	    write_mem(cpu, cpu->valE, 8, cpu->valA);
-	    if (cpu->stat != AOK) return;
-	    break; 
-	case I_MRMOVQ:
-	    temp = read_mem(cpu, cpu->valE, 8);
-	    if (cpu->stat != AOK) {
-			cpu->valM = 0;   
-			return;
-	    };
-	    cpu->valM = temp;    
-	    break;
-	default:
-            break; //其它的不需要读写内存。	    
-    } 
+		case I_RET:	
+		    temp = read_mem(cpu, cpu->valA, 8);
+		    if (cpu->stat != AOK) {
+		        cpu->valM = 0;
+				return;
+		    }
+		    cpu->valM = temp;
+		    break;
+		case I_CALL:
+		    write_mem(cpu, cpu->valE, 8, cpu->valP);
+		    if (cpu->stat != AOK) return;
+	        break;
+		case I_PUSHQ:
+		case I_RMMOVQ:    
+		    write_mem(cpu, cpu->valE, 8, cpu->valA);
+		    if (cpu->stat != AOK) return;
+		    break; 
+		case I_MRMOVQ:
+		    temp = read_mem(cpu, cpu->valE, 8);
+		    if (cpu->stat != AOK) {
+				cpu->valM = 0;   
+				return;
+		    };
+		    cpu->valM = temp;    
+		    break;
+		default:
+	            break; //其它的不需要读写内存。	    
+	    } 
 }
 
 void write_back(CPU *cpu)
@@ -284,60 +284,56 @@ void write_back(CPU *cpu)
     int dstE, dstM;
     switch(cpu->icode){
         case I_ALU:
-	case I_IRMOVQ: 	
-	    dstE = cpu->rB;
-	    dstM = RNONE;
-        break;
-	case I_RRMOVQ:
-	    //cpu->cnd = check_cond(cpu, cpu->ifun); 
-        if (cpu->cnd) {
-	        dstE = cpu->rB;
-	    }
-	    else {
-	        dstE = RNONE;
-	    }	    
-	    dstM = RNONE;
-	    break;
-	case I_MRMOVQ:
-	    dstM = cpu->rA;
-	    dstE = RNONE;
-	    break;
-    case I_POPQ:
-	    dstM = cpu->rA;
-	    dstE = RSP; 
-        break;
-	case I_RET:
-	    dstM = RNONE;
-	    dstE = RSP; 
-        break;	    
-	case I_PUSHQ:
-	    dstM = RNONE;
-        dstE = RSP;
-	    break;
-	case I_CALL:
-	    dstM = RNONE;
-	    dstE = RSP;
-	    break;
-	
-	default:
-	    dstM = RNONE;
-	    dstE = RNONE;  
-	    break;
-    }
-    if (dstM == RSP && dstE == RSP) {
+		case I_IRMOVQ: 	
+		    dstE = cpu->rB;
+		    dstM = RNONE;
+	        break;
+		case I_RRMOVQ:
+		    //cpu->cnd = check_cond(cpu, cpu->ifun); 
+	        if (cpu->cnd) {
+		        dstE = cpu->rB;
+		    }
+		    else {
+		        dstE = RNONE;
+		    }	    
+		    dstM = RNONE;
+		    break;
+		case I_MRMOVQ:
+		    dstM = cpu->rA;
+		    dstE = RNONE;
+		    break;
+	    case I_POPQ:
+		    dstM = cpu->rA;
+		    dstE = RSP; 
+	        break;
+		case I_RET:   
+		case I_PUSHQ:
+		case I_CALL:
+		    dstM = RNONE;
+		    dstE = RSP;
+		    break;
+		
+		default:
+		    dstM = RNONE;
+		    dstE = RNONE;  
+		    break;
+	}
+	if (dstM == RSP && dstE == RSP) {
         //这只可能是是popq导致的，说明是popq %rsp
-	//我们要保证%rsp的最终值在这种情况下，是旧指针上的内存值。
-	cpu->reg[RSP] = cpu->valM;
-    } 
-    else{
+		//我们要保证%rsp的最终值在这种情况下，是旧指针上的内存值。
+		cpu->reg[RSP] = cpu->valM;
+	} 
+	else
+	{
         if (dstM != RNONE) {
-	    cpu->reg[dstM] = cpu->valM;
-	}
-	if (dstE != RNONE) {
-	    cpu->reg[dstE] = cpu->valE;
-	}
+			cpu->reg[dstM] = cpu->valM;
+		}
+		if (dstE != RNONE) {
+		    cpu->reg[dstE] = cpu->valE;
+		}
     }
-    return;
+    
+	return;
 }
 
 void update_pc(CPU *cpu)
@@ -345,22 +341,22 @@ void update_pc(CPU *cpu)
     /* TODO: 按 call、[条件跳转、ret 或顺序执行选择下一条指令的地址。 */	
     switch(cpu->icode) {
         case I_CALL:
-	    cpu->pc = cpu->valC;
-	    break;
-	case I_JMP:
-	    //cpu->cnd = check_cond(cpu, cpu->ifun);
-	    if (cpu->cnd) {
-	        cpu->pc = cpu->valC;
-	    }
-	    else {
-	        cpu->pc = cpu->valP;
-	    }
-	    break;
-	case I_RET:
-	    cpu->pc = cpu->valM;
-	    break;
-	default:
-	    cpu->pc = cpu->valP;
-	    break;    
+		    cpu->pc = cpu->valC;
+		    break;
+		case I_JMP:
+		    //cpu->cnd = check_cond(cpu, cpu->ifun);
+		    if (cpu->cnd) {
+		        cpu->pc = cpu->valC;
+		    }
+		    else {
+		        cpu->pc = cpu->valP;
+		    }
+		    break;
+		case I_RET:
+		    cpu->pc = cpu->valM;
+		    break;
+		default:
+		    cpu->pc = cpu->valP;
+		    break;    
     }
 }
