@@ -163,24 +163,24 @@ void execute(CPU *cpu)
         default:
             needsAlu = 0;
 	}
-    uint64_t aluB;
+    uint64_t aluB = 0;
     switch(cpu->icode) {
         case I_MRMOVQ:
-	case I_RMMOVQ:
-	case I_ALU:
-	case I_CALL:
-	case I_PUSHQ:
-	case I_RET:
-	case I_POPQ:
-	    aluB = cpu->valB;
-	    break;
+		case I_RMMOVQ:
+		case I_ALU:
+		case I_CALL:
+		case I_PUSHQ:
+		case I_RET:
+		case I_POPQ:
+		    aluB = cpu->valB;
+		    break;
     	case I_IRMOVQ:
-	case I_RRMOVQ:
-	    aluB = 0;
-	    break;
-	default:
-	    needsAlu = 0;
-            break;	    
+		case I_RRMOVQ:
+		    aluB = 0;
+		    break;
+		default:
+		    needsAlu = 0;
+	        break;	    
     }
 
     if (needsAlu) {
@@ -188,29 +188,28 @@ void execute(CPU *cpu)
 	    switch(cpu->ifun) {
 		    //注意：要更新CC码。
 	        case 0:
-		    cpu->valE = aluB + aluA;
-                    //sf和of的代码
-		    cpu->of = ((~(aluB ^ aluA)) & (cpu->valE ^ aluB)) >> 63; 
-		    break;
+			    cpu->valE = aluB + aluA;
+			    cpu->of = ((~(aluB ^ aluA)) & (cpu->valE ^ aluB)) >> 63; 
+		    	break;
 	    	case 1:
-		    cpu->valE = aluB - aluA;
-		    cpu->of = ((aluB ^ aluA) & (aluB ^ cpu->valE)) >> 63;
-		    // 1 0 0 或者 0 1 1;
-		    break;
-		case 2:
-                    cpu->valE = aluB & aluA;
-		    cpu->of = 0;
-		    //不会溢出
-		    break;
-		case 3:
-		    cpu->valE = aluB ^ aluA;
-		    cpu->of = 0;
-	    	    //不会溢出			    
-		    break;
-		default:
-		    //前面应该已经报错了，其实到不了。
-		    //就不写内容
-		    break;			    
+			    cpu->valE = aluB - aluA;
+			    cpu->of = ((aluB ^ aluA) & (aluB ^ cpu->valE)) >> 63;
+			    // 1 0 0 或者 0 1 1;
+			    break;
+			case 2:
+	            cpu->valE = aluB & aluA;
+			    cpu->of = 0;
+			    //不会溢出
+			    break;
+			case 3:
+			    cpu->valE = aluB ^ aluA;
+			    cpu->of = 0;
+		    	//不会溢出			    
+			    break;
+			default:
+			    //前面应该已经报错了，其实到不了。
+			    //就不写内容
+			    break;			    
 	    }
 	    if (cpu->valE == 0){
 	        cpu->zf = 1;
@@ -252,14 +251,14 @@ void memory_stage(CPU *cpu)
 	    temp = read_mem(cpu, cpu->valA, 8);
 	    if (cpu->stat != AOK) {
 	        cpu->valM = 0;
-		return;
+			return;
 	    }
 	    cpu->valM = temp;
 	    break;
 	case I_CALL:
 	    write_mem(cpu, cpu->valE, 8, cpu->valP);
 	    if (cpu->stat != AOK) return;
-            break;
+        break;
 	case I_PUSHQ:
 	case I_RMMOVQ:    
 	    write_mem(cpu, cpu->valE, 8, cpu->valA);
@@ -268,15 +267,14 @@ void memory_stage(CPU *cpu)
 	case I_MRMOVQ:
 	    temp = read_mem(cpu, cpu->valE, 8);
 	    if (cpu->stat != AOK) {
-		 cpu->valM = 0;   
-		 return;
+			cpu->valM = 0;   
+			return;
 	    };
 	    cpu->valM = temp;    
 	    break;
 	default:
             break; //其它的不需要读写内存。	    
     } 
-   
 }
 
 void write_back(CPU *cpu)
@@ -289,10 +287,10 @@ void write_back(CPU *cpu)
 	case I_IRMOVQ: 	
 	    dstE = cpu->rB;
 	    dstM = RNONE;
-            break;
+        break;
 	case I_RRMOVQ:
 	    //cpu->cnd = check_cond(cpu, cpu->ifun); 
-            if (cpu->cnd) {
+        if (cpu->cnd) {
 	        dstE = cpu->rB;
 	    }
 	    else {
@@ -304,17 +302,17 @@ void write_back(CPU *cpu)
 	    dstM = cpu->rA;
 	    dstE = RNONE;
 	    break;
-        case I_POPQ:
+    case I_POPQ:
 	    dstM = cpu->rA;
 	    dstE = RSP; 
-            break;
+        break;
 	case I_RET:
 	    dstM = RNONE;
 	    dstE = RSP; 
-            break;	    
+        break;	    
 	case I_PUSHQ:
 	    dstM = RNONE;
-            dstE = RSP;
+        dstE = RSP;
 	    break;
 	case I_CALL:
 	    dstM = RNONE;
