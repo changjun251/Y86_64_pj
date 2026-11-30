@@ -35,6 +35,9 @@ void fetch(CPU *cpu)
     if (cpu->icode == I_RRMOVQ && (cpu->ifun < 0 || cpu->ifun > 6)) {
         cpu->stat = INS;
     }
+    if (cpu->icode != I_ALU && cpu->icode != I_JMP && cpu->icode != I_RRMOVQ && cpu->ifun != 0){
+        cpu->stat = INS;
+    }
     if (cpu->stat != AOK) return;
 
     if (cpu->icode == I_HALT) {
@@ -49,7 +52,9 @@ void fetch(CPU *cpu)
         case I_POPQ:
 	    {    
 		uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 1);  
-	        cpu->rA = (int)(byte1 >> 4);	
+	        //读取失败后，立刻返回。
+		if (cpu->stat != AOK) return;
+		cpu->rA = (int)(byte1 >> 4);	
 	        cpu->rB = (int)(byte1 & 15);
 		//注意：后续需要计算valP.
 		cpu->valP = (cpu->pc) + 2;
@@ -60,9 +65,13 @@ void fetch(CPU *cpu)
         case I_MRMOVQ:
 	    {
 	        uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 1);
+		if (cpu->stat != AOK) return;
+
 		cpu->rA = (int)(byte1 >> 4);
 		cpu->rB = (int)(byte1 & 15);
 		uint64_t byte2 = read_mem(cpu, cpu->pc + 2, 8);
+		if (cpu->stat != AOK) return;
+
 		cpu->valC = byte2;
 		cpu->valP = (cpu->pc) + 10;
                 break;
@@ -71,6 +80,7 @@ void fetch(CPU *cpu)
 	case I_CALL:
             {
 	        uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 8);
+                if (cpu->stat != AOK) return;
 		cpu->valC = byte1;
 		cpu->valP = (cpu->pc) + 9;
                 break;
@@ -134,7 +144,7 @@ void execute(CPU *cpu)
     /* TODO: 选择 ALU 操作数并计算 valE。OPq 更新 ZF、SF、OF。
        条件传送和跳转使用 check_cond 计算 cnd。使用无符号运算实现 64 位回绕。 */
 	//读取操作将结果写入 valM。
-    uint64_t aluA;
+    uint64_t aluA = 0; //初始化成0方便维护。
     int needsAlu = 1;
     switch(cpu->icode) {
         case I_RRMOVQ:
