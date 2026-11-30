@@ -9,22 +9,22 @@ void fetch(CPU *cpu)
     cpu->icode = (int)(byte0 >> 4);
     cpu->ifun = (int)(byte0 & 15);
     switch (cpu->icode) {
-	case I_HALT:
-	case I_NOP:
-	case I_RRMOVQ:
-	case I_IRMOVQ:
-	case I_RMMOVQ:
-	case I_MRMOVQ:
-	case I_ALU:
-	case I_JMP:
-	case I_CALL:
-	case I_RET:
-	case I_PUSHQ:
-	case I_POPQ:
-    		/* 是合法 icode */
-    		break;
-	default: //不是上面的情况，说明icode不是正确的，错误。	
-                cpu->stat = INS; //非法指令。
+		case I_HALT:
+		case I_NOP:
+		case I_RRMOVQ:
+		case I_IRMOVQ:
+		case I_RMMOVQ:
+		case I_MRMOVQ:
+		case I_ALU:
+		case I_JMP:
+		case I_CALL:
+		case I_RET:
+		case I_PUSHQ:
+		case I_POPQ:
+	    	/* 是合法 icode */
+	    	break;
+		default: //不是上面的情况，说明icode不是正确的，错误。	
+	            cpu->stat = INS; //非法指令。
     }
     if (cpu->icode == I_ALU && (cpu->ifun < 0 || cpu->ifun > 3)) {
         cpu->stat = INS;
@@ -51,52 +51,49 @@ void fetch(CPU *cpu)
         case I_PUSHQ:
         case I_POPQ:
 	    {    
-		uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 1);  
-	        //读取失败后，立刻返回。
-		if (cpu->stat != AOK) return;
-		cpu->rA = (int)(byte1 >> 4);	
-	        cpu->rB = (int)(byte1 & 15);
-		//注意：后续需要计算valP.
-		cpu->valP = (cpu->pc) + 2;
-		break;
+			uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 1);  
+		    //读取失败后，立刻返回。
+			if (cpu->stat != AOK) return;
+			
+			cpu->rA = (int)(byte1 >> 4);	
+		    cpu->rB = (int)(byte1 & 15);
+			//注意：后续需要计算valP.
+			cpu->valP = (cpu->pc) + 2;
+			break;
 	    }
-	case I_IRMOVQ:
+		case I_IRMOVQ:
         case I_RMMOVQ:
         case I_MRMOVQ:
 	    {
 	        uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 1);
-		if (cpu->stat != AOK) return;
-
-		cpu->rA = (int)(byte1 >> 4);
-		cpu->rB = (int)(byte1 & 15);
-		uint64_t byte2 = read_mem(cpu, cpu->pc + 2, 8);
-		if (cpu->stat != AOK) return;
-
-		cpu->valC = byte2;
-		cpu->valP = (cpu->pc) + 10;
-                break;
+			if (cpu->stat != AOK) return;
+			cpu->rA = (int)(byte1 >> 4);
+			cpu->rB = (int)(byte1 & 15);
+			uint64_t byte2 = read_mem(cpu, cpu->pc + 2, 8);
+			if (cpu->stat != AOK) return;
+	
+			cpu->valC = byte2;
+			cpu->valP = (cpu->pc) + 10;
+            break;
 	    }  
-	case I_JMP:
-	case I_CALL:
-            {
+		case I_JMP:
+		case I_CALL:
+        {
 	        uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 8);
-                if (cpu->stat != AOK) return;
-		cpu->valC = byte1;
-		cpu->valP = (cpu->pc) + 9;
-                break;
+            if (cpu->stat != AOK) return;
+			cpu->valC = byte1;
+			cpu->valP = (cpu->pc) + 9;
+            break;
 	    }
 
-	case I_NOP:
-	case I_RET:
+		case I_NOP:
+		case I_RET:
 	    {
 	        cpu->valP = (cpu->pc) + 1;
-		break;
+			break;
 	    }	
     }
     return;
-
-    /* TODO: 校验指令和寄存器编码，处理 halt，读取寄存器字节和立即数，计算 valP。
-       完成实现后删除下面的占位状态。 */
 }
 
 void decode(CPU *cpu)
@@ -105,44 +102,42 @@ void decode(CPU *cpu)
        栈操作隐式使用 RSP，RNONE 对应的值为 0。 */
     switch(cpu->icode){
     	case I_RRMOVQ:
-	case I_RMMOVQ:
-	case I_ALU:
-	case I_PUSHQ:
+		case I_RMMOVQ:
+		case I_ALU:
+		case I_PUSHQ:
 	        cpu->valA = cpu->reg[cpu->rA];
-		break;
-	case I_POPQ:
-	case I_RET:
-		cpu->valA = cpu->reg[RSP];
-                break;
+			break;
+		case I_POPQ:
+		case I_RET:
+			cpu->valA = cpu->reg[RSP];
+            break;
         default:
 		//此时不需要读取valA，就不操作。
-		break;
+			break;
     }
 
     //计算valB的值：
     switch(cpu->icode) {
-	case I_MRMOVQ:
-	case I_RMMOVQ: 
-	case I_ALU:
-		cpu->valB = cpu->reg[cpu->rB];
-		break;
-	case I_PUSHQ:
-	case I_POPQ:
-	case I_CALL:
-	case I_RET:
-		cpu->valB = cpu->reg[RSP];
-		break;
-	default:
-		//不需要操作
-		break;	
+		case I_MRMOVQ:
+		case I_RMMOVQ: 
+		case I_ALU:
+			cpu->valB = cpu->reg[cpu->rB];
+			break;
+		case I_PUSHQ:
+		case I_POPQ:
+		case I_CALL:
+		case I_RET:
+			cpu->valB = cpu->reg[RSP];
+			break;
+		default:
+			//不需要操作
+			break;	
     }
     
 }
 
 void execute(CPU *cpu)
 {
-    /* TODO: 选择 ALU 操作数并计算 valE。OPq 更新 ZF、SF、OF。
-       条件传送和跳转使用 check_cond 计算 cnd。使用无符号运算实现 64 位回绕。 */
 	//读取操作将结果写入 valM。
     uint64_t aluA = 0; //初始化成0方便维护。
     int needsAlu = 1;
